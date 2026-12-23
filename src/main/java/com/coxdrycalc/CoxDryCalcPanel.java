@@ -31,7 +31,8 @@ class CoxDryCalcPanel extends PluginPanel
 
     CoxDryCalcPanel(Runnable onExport)
     {
-        super(false);
+        // default super() wraps us in runelite's scroll pane so tall content scrolls
+        super();
         setLayout(new BorderLayout());
         setBackground(ColorScheme.DARK_GRAY_COLOR);
         setBorder(new EmptyBorder(10, 10, 10, 10));
