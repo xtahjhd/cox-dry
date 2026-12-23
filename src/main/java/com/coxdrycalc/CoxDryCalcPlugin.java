@@ -7,6 +7,7 @@ import com.google.inject.Provides;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
@@ -773,13 +775,25 @@ public class CoxDryCalcPlugin extends Plugin
 				.url(url)
 				.post(RequestBody.create(JSON, gson.toJson(body)))
 				.build();
-		okHttpClient.newCall(request).enqueue(new Callback()
+		// apps script is slow (rebuilding purples etc), runelite's client gives up after 10s
+		OkHttpClient sheetsClient = okHttpClient.newBuilder()
+				.readTimeout(90, TimeUnit.SECONDS)
+				.build();
+		sheetsClient.newCall(request).enqueue(new Callback()
 		{
 			@Override
 			public void onFailure(Call call, IOException e)
 			{
 				log.warn("Google Sheets upload failed", e);
-				chat("Google Sheets upload failed: " + e.getMessage());
+				if (e instanceof InterruptedIOException)
+				{
+					// the script usually still finishes, resync just skips raids it already has
+					chat("Google Sheets took too long to answer. The raid may still have gone through, type ::" + SHEETS_SYNC_COMMAND + " to make sure.");
+				}
+				else
+				{
+					chat("Google Sheets upload failed: " + e.getMessage());
+				}
 			}
 
 			@Override
